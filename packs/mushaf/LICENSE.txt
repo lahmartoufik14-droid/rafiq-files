@@ -1,0 +1,7 @@
+Mushaf al-Madinah page fonts (QCF V1, 1405H print) — fonts/QCF_P001.TTF … QCF_P604.TTF, fonts/QCF_BSML.TTF
+© King Fahd Glorious Qur'an Printing Complex (KFGQPC), Madinah — https://qurancomplex.gov.sa
+Redistributed unmodified (byte-identical to the files in github.com/quran/quran.com-images res/fonts).
+KFGQPC terms: free use, copying and distribution; do not modify, alter, translate, reverse-engineer or sell the fonts; credit KFGQPC.
+
+layout-v1.json — page/line/word layout derived from the database in github.com/quran/quran.com-images (GPL).
+surah_band.webp, open_frame.webp — Dammaj app artwork.
