@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """دماج — «ريلز القرآن»: إضافة المقاطع الجديدة من القنوات تلقائياً (يعمل يومياً على GitHub Actions، أو يدوياً).
-  python3 tools/reels_update.py [--root .] [--per 40]
+  python3 tools/reels_update.py [--root .] [--per 40] [--max 150]
 - يقرأ reels/list.json (المقاطع المعروضة) و reels/seen.json (كل ما فُحص قبلُ، المقبول والمرفوض)
 - يجلب آخر المقاطع القصيرة من كل قناة (yt-dlp)، ويستبعد الأناشيد والفتاوى والدروس (من العنوان)
 - يفحص كل مقطع جديد إطاراً كل ثانية: إن ظهر فيه إنسان أو وجه أو حيوان أو طائر لا يُضاف (إخفاء ذوات الأرواح آلياً)
@@ -12,6 +12,7 @@ import json, os, re, sys, glob, subprocess, tempfile, time
 args = sys.argv[1:]
 ROOT = args[args.index('--root') + 1] if '--root' in args else '.'
 PER = int(args[args.index('--per') + 1]) if '--per' in args else 40
+MAX = int(args[args.index('--max') + 1]) if '--max' in args else 150   # حدّ الفحص في المرة الواحدة (الباقي في اليوم التالي)
 LIST = os.path.join(ROOT, 'reels', 'list.json')
 SEEN = os.path.join(ROOT, 'reels', 'seen.json')
 MP = os.path.expanduser(os.environ.get('MP_DIR', '~/.cache/mp'))
@@ -95,6 +96,7 @@ def main():
     for handle, ci in chi.items():
         for vid, title, views in latest(handle):
             if vid in seen: continue
+            if checked >= MAX: break
             if BAD.search(title) or (handle in QURAN_ONLY and not QW.search(title)):
                 seen.add(vid); continue
             ok, info = check(vid); checked += 1
