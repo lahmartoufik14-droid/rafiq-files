@@ -1,0 +1,75 @@
+name: rafiq-official-collectors
+
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+    inputs:
+      full_binbaz:
+        description: 'Run Bin Baz full gap scan'
+        type: boolean
+        default: false
+      force_weekly:
+        description: 'Run Ibn Uthaymeen weekly full scan now'
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Validate all selected sources without committing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rafiq-official-collectors
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools
+            state
+            news
+            packs/binbaz
+          filter: blob:none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Bin Baz parser dependencies
+        run: pip install requests beautifulsoup4
+      - name: Collect verified official-source fatwas
+        shell: bash
+        run: |
+          set -euo pipefail
+          official=(--scheduled)
+          if [[ "${{ inputs.force_weekly }}" == "true" ]]; then official+=(--force-weekly); fi
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then official+=(--dry-run); fi
+          python3 tools/official_fatwas.py "${official[@]}"
+          binbaz=()
+          if [[ "${{ inputs.full_binbaz }}" == "true" ]]; then binbaz+=(--full); fi
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then binbaz+=(--dry-run); fi
+          python3 tools/bbnew.py "${binbaz[@]}"
+      - name: Publish one complete run only
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            echo "Validated only; no publication."
+            exit 0
+          fi
+          git config user.name "rafiq-official-collectors-bot"
+          git config user.email "dammajapp@gmail.com"
+          git add -- news state packs/binbaz
+          if git diff --cached --quiet; then
+            echo "No new verified official fatwas."
+            exit 0
+          fi
+          git commit -m "official fatwas: $(date -u +%F)"
+          git pull --rebase origin main
+          git push origin HEAD:main
