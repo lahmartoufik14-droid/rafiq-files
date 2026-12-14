@@ -53,8 +53,8 @@ class OfficialSource:
 
 class Muqbil(OfficialSource):
     key = "muqbil"
-    source_hosts = ("muqbel.net",)
-    audio_hosts = ("muqbel.net",)
+    source_hosts = ("muqbel.net", "www.muqbel.net")
+    audio_hosts = ("muqbel.net", "www.muqbel.net")
     source_info = {
         "id": key,
         "name": "الشيخ مقبل بن هادي الوادعي رحمه الله",
