@@ -128,7 +128,7 @@ def run(args: argparse.Namespace) -> int:
             atomic_json(news_dir / f"{name}.json", payload)
             news_change = True
         if state_change:
-            atomic_state(root / "state" / f"{name}.json.gz", new_state)
+            atomic_state(state_dir / f"{name}.json.gz", new_state)
         if has_new or state_change:
             print(f"[{name}] committed locally: new={len(scan.records)}")
             changed += 1
