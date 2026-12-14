@@ -21,8 +21,6 @@ from collector_common import CollectionError, atomic_json, atomic_state, load_js
 from official_sources import EXCLUDED, SOURCES, OfficialSource, Scan
 
 ROOT = Path(__file__).resolve().parent.parent
-STATE = ROOT / "state"
-NEWS = ROOT / "news"
 
 
 def parse_args() -> argparse.Namespace:
@@ -33,6 +31,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--scheduled", action="store_true", help="honour source cadence (used by the daily Action)")
     p.add_argument("--force-weekly", action="store_true", help="also run weekly sources now")
     p.add_argument("--root", default=str(ROOT), help=argparse.SUPPRESS)
+    # Kept relative to --root so the legacy GitHub workflow can continue to
+    # keep state in bot/state while publishing to the repository's news/.
+    p.add_argument("--state-dir", default="state", help=argparse.SUPPRESS)
+    p.add_argument("--news-dir", default="news", help=argparse.SUPPRESS)
     return p.parse_args()
 
 
@@ -50,8 +52,8 @@ def choose(args: argparse.Namespace) -> list[str]:
     return names
 
 
-def _plan_collect(source: OfficialSource, root: Path, bootstrap: bool) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    state_path = root / "state" / f"{source.key}.json.gz"
+def _plan_collect(source: OfficialSource, root: Path, state_dir: Path, news_dir: Path, bootstrap: bool) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    state_path = state_dir / f"{source.key}.json.gz"
     old_state = load_state(state_path, source.key)
     known = set(old_state["known"])
     scan: Scan = source.scan() if bootstrap else source.scan_new(known)  # type: ignore[attr-defined]
@@ -75,7 +77,7 @@ def _plan_collect(source: OfficialSource, root: Path, bootstrap: bool) -> tuple[
         new_state["baseline_count"] = len(scan.discovered)
         return old_state, new_state, {"source": source, "scan": scan, "payload": None}
 
-    news_path = root / "news" / f"{source.key}.json"
+    news_path = news_dir / f"{source.key}.json"
     old_news = load_json(news_path, {"v": 1, "k": source.key, "I": [], "X": []})
     payload = news_payload(source.source_info, old_news, scan.records)
     return old_state, new_state, {"source": source, "scan": scan, "payload": payload, "old_news": old_news}
@@ -83,8 +85,8 @@ def _plan_collect(source: OfficialSource, root: Path, bootstrap: bool) -> tuple[
 
 def run(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
-    global STATE, NEWS
-    STATE, NEWS = root / "state", root / "news"
+    state_dir = (root / args.state_dir).resolve()
+    news_dir = (root / args.news_dir).resolve()
     selected = choose(args)
     if not selected:
         print("scheduled run: no source due today")
@@ -95,7 +97,7 @@ def run(args: argparse.Namespace) -> int:
     for name in selected:
         source = SOURCES[name]()
         print(f"[{name}] collecting ({source.cadence})", flush=True)
-        old_state, new_state, meta = _plan_collect(source, root, args.bootstrap)
+        old_state, new_state, meta = _plan_collect(source, root, state_dir, news_dir, args.bootstrap)
         scan: Scan = meta["scan"]
         print(json.dumps({"source": name, "listed": len(scan.discovered), "new": len(scan.records), "details": scan.diagnostics}, ensure_ascii=False), flush=True)
         plans.append((name, old_state, new_state, meta))
@@ -109,7 +111,7 @@ def run(args: argparse.Namespace) -> int:
             if args.dry_run:
                 print(f"[{name}] would create baseline with {len(new_state['known'])} IDs")
             else:
-                atomic_state(root / "state" / f"{name}.json.gz", new_state)
+                atomic_state(state_dir / f"{name}.json.gz", new_state)
                 print(f"[{name}] baseline saved: {len(new_state['known'])} IDs")
                 changed += 1
             continue
@@ -123,7 +125,7 @@ def run(args: argparse.Namespace) -> int:
             print(f"[{name}] would_publish={len(scan.records)} state_change={state_change} news_change={has_new}")
             continue
         if has_new:
-            atomic_json(root / "news" / f"{name}.json", payload)
+            atomic_json(news_dir / f"{name}.json", payload)
             news_change = True
         if state_change:
             atomic_state(root / "state" / f"{name}.json.gz", new_state)
