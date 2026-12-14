@@ -57,4 +57,4 @@ python3 tools/official_fatwas.py --dry-run --force-weekly othaimeen
 python3 tools/official_fatwas.py --bootstrap othaimeen
 ```
 
-Workflow الجاهز هو `.github/workflows/news.yml`. لا يُفعل قبل نجاح dry run يدوي ومراجعة ملفات البداية.
+Workflow الموحّد الجاهز هو `.github/workflows/rafiq-official-collectors.yml`: يشغّل المصادر الرسمية وBin Baz ثم يدفع نتيجة كاملة واحدة فقط. لا يُفعل قبل نجاح dry run يدوي ومراجعة ملفات البداية.
