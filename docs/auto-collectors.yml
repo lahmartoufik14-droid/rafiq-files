@@ -51,6 +51,11 @@ jobs:
           if [[ "${{ inputs.force_weekly }}" == "true" ]]; then official+=(--force-weekly); fi
           if [[ "${{ inputs.dry_run }}" == "true" ]]; then official+=(--dry-run); fi
           python3 tools/official_fatwas.py "${official[@]}"
+          # Articles/sermons are intentionally collected in their own feed:
+          # they retain their material type and are never published as fatwas.
+          scholarly=()
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then scholarly+=(--dry-run); fi
+          python3 tools/official_materials.py "${scholarly[@]}"
           binbaz=()
           if [[ "${{ inputs.full_binbaz }}" == "true" ]]; then binbaz+=(--full); fi
           if [[ "${{ inputs.dry_run }}" == "true" ]]; then binbaz+=(--dry-run); fi
