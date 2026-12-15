@@ -38,42 +38,63 @@ jobs:
             news
             packs/binbaz
           filter: blob:none
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
       - name: Install Bin Baz parser dependencies
         run: pip install requests beautifulsoup4
-      - name: Collect verified official-source fatwas
+
+      - name: Collect verified official-source fatwas and scholarly materials
         shell: bash
         run: |
           set -euo pipefail
+
           official=(--scheduled)
-          if [[ "${{ inputs.force_weekly }}" == "true" ]]; then official+=(--force-weekly); fi
-          if [[ "${{ inputs.dry_run }}" == "true" ]]; then official+=(--dry-run); fi
+          if [[ "${{ inputs.force_weekly }}" == "true" ]]; then
+            official+=(--force-weekly)
+          fi
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            official+=(--dry-run)
+          fi
           python3 tools/official_fatwas.py "${official[@]}"
+
+          # مواد مقالات/خطب مستقلة: تبقى موسومة بمادتها، ولا تتحول إلى فتاوى.
+          scholarly=()
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            scholarly+=(--dry-run)
+          fi
+          python3 tools/official_materials.py "${scholarly[@]}"
+
           binbaz=()
-          if [[ "${{ inputs.full_binbaz }}" == "true" ]]; then binbaz+=(--full); fi
-          if [[ "${{ inputs.dry_run }}" == "true" ]]; then binbaz+=(--dry-run); fi
+          if [[ "${{ inputs.full_binbaz }}" == "true" ]]; then
+            binbaz+=(--full)
+          fi
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            binbaz+=(--dry-run)
+          fi
           python3 tools/bbnew.py "${binbaz[@]}"
+
       - name: Publish one complete run only
         shell: bash
         run: |
           set -euo pipefail
+
           if [[ "${{ inputs.dry_run }}" == "true" ]]; then
             echo "Validated only; no publication."
             exit 0
           fi
+
           git config user.name "rafiq-official-collectors-bot"
           git config user.email "dammajapp@gmail.com"
           git add -- news state packs/binbaz
+
           if git diff --cached --quiet; then
-            echo "No new verified official fatwas."          # Articles/sermons are intentionally collected in their own feed:
-          # they retain their material type and are never published as fatwas.
-          scholarly=()
-          if [[ "${{ inputs.dry_run }}" == "true" ]]; then scholarly+=(--dry-run); fi
-          python3 tools/official_materials.py "${scholarly[@]}"
+            echo "No new verified official materials."
             exit 0
           fi
-          git commit -m "official fatwas: $(date -u +%F)"
+
+          git commit -m "official sources: $(date -u +%F)"
           git pull --rebase origin main
           git push origin HEAD:main
