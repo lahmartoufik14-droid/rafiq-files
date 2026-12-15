@@ -67,7 +67,11 @@ jobs:
           git config user.email "dammajapp@gmail.com"
           git add -- news state packs/binbaz
           if git diff --cached --quiet; then
-            echo "No new verified official fatwas."
+            echo "No new verified official fatwas."          # Articles/sermons are intentionally collected in their own feed:
+          # they retain their material type and are never published as fatwas.
+          scholarly=()
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then scholarly+=(--dry-run); fi
+          python3 tools/official_materials.py "${scholarly[@]}"
             exit 0
           fi
           git commit -m "official fatwas: $(date -u +%F)"
