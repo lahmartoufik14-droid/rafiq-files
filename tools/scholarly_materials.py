@@ -309,16 +309,37 @@ class AlAbbaad(ScholarlySource):
             out.append((ident, title, urljoin("https://al-abbaad.com", href)))
         return out
 
+    def _listing_page(self, number: int) -> tuple[str, list[tuple[str, str, str]]]:
+        """Read one official listing page with a bounded, semantic retry.
+
+        The site occasionally answers HTTP 200 with the shared template but no
+        article rows (the 2026-12-17 scheduled run was one such response).  A
+        transport retry cannot see that problem, so validate the page shape here
+        before accepting it.  The second URL is the site's own pagination form
+        for offset zero; it is equivalent to the canonical first page but avoids
+        reusing a stale intermediary response.  We never advance collector state
+        from an empty or malformed listing.
+        """
+        offset = number * 20
+        urls = (["https://al-abbaad.com/articles", "https://al-abbaad.com/articles?q=&page=0"]
+                if number == 0 else [f"https://al-abbaad.com/articles?q=&page={offset}"])
+        for url in urls:
+            page = self.http.text(url) or ""
+            rows = self._listing_rows(page)
+            if rows:
+                return page, rows
+        raise CollectionError(
+            f"abbaad: article listing page {number + 1} had no item rows after "
+            f"{len(urls)} validated official response(s)"
+        )
+
     def _listing(self, *, all_pages: bool) -> list[tuple[str, str, str]]:
-        first = self.http.text("https://al-abbaad.com/articles") or ""
+        first, first_rows = self._listing_page(0)
         pages = self._page_count(first) if all_pages else 1
         out: list[tuple[str, str, str]] = []
         seen: set[str] = set()
         for number in range(pages):
-            url = "https://al-abbaad.com/articles" if number == 0 else f"https://al-abbaad.com/articles?q=&page={number * 20}"
-            rows = self._listing_rows(first if number == 0 else (self.http.text(url) or ""))
-            if not rows:
-                raise CollectionError(f"abbaad: article listing page {number + 1} had no item rows")
+            rows = first_rows if number == 0 else self._listing_page(number)[1]
             for ident, title, item_url in rows:
                 if ident not in seen:
                     seen.add(ident)
