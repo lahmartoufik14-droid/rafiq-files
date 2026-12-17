@@ -322,7 +322,10 @@ class AlAbbaad(ScholarlySource):
         """
         offset = number * 20
         urls = (["https://al-abbaad.com/articles", "https://al-abbaad.com/articles?q=&page=0"]
-                if number == 0 else [f"https://al-abbaad.com/articles?q=&page={offset}"])
+                if number == 0 else [
+                    f"https://al-abbaad.com/articles?q=&page={offset}",
+                    f"https://al-abbaad.com/articles?page={offset}",
+                ])
         for url in urls:
             page = self.http.text(url) or ""
             rows = self._listing_rows(page)
