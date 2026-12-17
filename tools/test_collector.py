@@ -11,6 +11,7 @@ import unittest
 from collector_common import (
     CollectionError, Fatwa, atomic_state, div_by_id, load_state, news_payload,
 )
+from scholarly_materials import AlAbbaad
 
 SOURCE = {
     "id": "test",
@@ -47,6 +48,37 @@ class CollectorSafetyTests(unittest.TestCase):
         x = Fatwa("test:1", "عنوان جيد", "جواب مفصل يكفي للتحقق من النص المنشور", "https://example.test/f/1", audio_url="https://bad.test/x.mp3")
         with self.assertRaises(CollectionError):
             x.validate(source_hosts=("example.test",), audio_hosts=("example.test",))
+
+    def test_abbaad_listing_rows_keep_only_official_article_paths(self) -> None:
+        page = """
+          <a href="/articles/657055">مقال صحيح</a>
+          <a href="/articles/135-1436-04-13">مقال قديم صحيح</a>
+          <a href="/articles/">فهرس</a>
+          <a href="https://elsewhere.test/articles/999">رابط خارجي</a>
+          <a href="/articles/not-an-id">ليس معرفاً</a>
+        """
+        self.assertEqual(
+            AlAbbaad._listing_rows(page),
+            [
+                ("657055", "مقال صحيح", "https://al-abbaad.com/articles/657055"),
+                ("135-1436-04-13", "مقال قديم صحيح", "https://al-abbaad.com/articles/135-1436-04-13"),
+            ],
+        )
+
+    def test_abbaad_listing_retries_the_official_zero_offset_form(self) -> None:
+        class StubHttp:
+            def __init__(self): self.urls = []
+            def text(self, url):
+                self.urls.append(url)
+                return ("<html>temporary template without article rows</html>" if len(self.urls) == 1
+                        else '<a href="/articles/657055">عنوان المقال</a>')
+        source = AlAbbaad(); source.http = StubHttp()
+        rows = source._listing(all_pages=False)
+        self.assertEqual(rows, [("657055", "عنوان المقال", "https://al-abbaad.com/articles/657055")])
+        self.assertEqual(source.http.urls, [
+            "https://al-abbaad.com/articles",
+            "https://al-abbaad.com/articles?q=&page=0",
+        ])
 
     def test_rejects_corrupt_state(self) -> None:
         with tempfile.TemporaryDirectory() as d:
